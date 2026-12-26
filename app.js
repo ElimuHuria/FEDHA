@@ -94,21 +94,28 @@ $("entryForm").onsubmit = async e => {
 
 $("logout").onclick = () => db.auth.signOut();
 $("print").onclick = () => print();
-// Report rows: oldest first, expenses shown with a minus sign
-const reportRows = () => [...rows].reverse().map(r =>
-  [r.date, (r.type === "expense" ? -1 : 1) * Number(r.amount), r.description]);
+// Report: oldest first, grouped by date
+const HEAD = ["Date", "Expense (TZS)", "Description", "Income (TZS)"];
+const reportRows = () => [...rows].reverse().map(r => ({
+  date: r.date, text: r.description,
+  out: r.type === "expense" ? Number(r.amount) : "",
+  in: r.type === "income" ? Number(r.amount) : ""
+}));
+const total = key => reportRows().reduce((sum, r) => sum + Number(r[key]), 0);
+const monthName = () => new Date($("month").value + "-01T00:00")
+  .toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
 $("csv").onclick = () => {
   const safe = v => typeof v === "number" ? v
     : `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  const data = reportRows();
   const lines = [
-    ["Month", $("month").value],
+    ["Monthly Financial Report", monthName()],
     ["Balance", $("balance").textContent],
-    ["Income", $("totalIn").textContent],
-    ["Expenses", $("totalOut").textContent],
     [],
-    ["Date", "Amount (TZS)", "Description"],
-    ...reportRows()
+    HEAD,
+    ...data.map((r, i) => [i && data[i - 1].date === r.date ? "" : r.date, r.out, r.text, r.in]),
+    ["TOTAL", total("out"), "", total("in")]
   ];
   const text = lines.map(line => line.map(safe).join(",")).join("\n");
   const a = document.createElement("a");
@@ -117,26 +124,53 @@ $("csv").onclick = () => {
   a.click();
 };
 
-// PDF: a three-column table that appears only when printing
 const table = document.createElement("table");
 $("list").after(table);
 const style = document.createElement("style");
 style.textContent = `table{display:none}
-@media print{#list,#bars{display:none}table{display:table;width:100%;border-collapse:collapse}
-th,td{border:1px solid #999;padding:6px;text-align:left}td:nth-child(-n+2){white-space:nowrap}}`;
+@media print{#list,#bars,#app h2{display:none}#app .panel{border:0;padding:0}
+table{display:table;width:100%;border-collapse:collapse;font-size:13px}
+caption{font-size:18px;font-weight:700;padding:8px}
+th,td{border:1px solid #999;padding:6px;text-align:left;vertical-align:middle}
+th,.sum{background:#e3efeb;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+td:nth-child(1){white-space:nowrap}.red{color:#c0182b}.green{color:#0b7a3b}
+tr{break-inside:avoid}tfoot td{border:0;font-size:11px;color:#555}}`;
 document.head.append(style);
 
 addEventListener("beforeprint", () => {
   table.replaceChildren();
-  table.createCaption().textContent = "Month: " + $("month").value;
-  [["Date", "Amount (TZS)", "Description"], ...reportRows()].forEach((line, i) => {
-    const tr = table.insertRow();
-    line.forEach(v => {
-      const cell = document.createElement(i ? "td" : "th");
-      cell.textContent = typeof v === "number" ? v.toLocaleString("en-US") : v;
-      tr.append(cell);
-    });
+  table.createCaption().textContent = "Monthly Financial Report: " + monthName();
+  const body = table.createTBody();
+  const cell = (tr, value, css = "", tag = "td") => {
+    const c = document.createElement(tag);
+    c.textContent = typeof value === "number" ? value.toLocaleString("en-US") : value;
+    c.className = css;
+    tr.append(c);
+    return c;
+  };
+  const top = body.insertRow();
+  HEAD.forEach(h => cell(top, h, "", "th"));
+
+  let date, dateCell;
+  reportRows().forEach(r => {
+    const tr = body.insertRow();
+    if (r.date !== date) { date = r.date; dateCell = cell(tr, date.split("-").reverse().join("/")); }
+    else dateCell.rowSpan++;
+    cell(tr, r.out, "red");
+    cell(tr, r.text);
+    cell(tr, r.in, "green");
   });
+
+  const sum = body.insertRow();
+  cell(sum, "TOTAL", "sum");
+  cell(sum, total("out"), "sum red");
+  cell(sum, "", "sum");
+  cell(sum, total("in"), "sum green");
+
+  const spent = total("in") ? Math.round(total("out") / total("in") * 100) + "% of income spent. " : "";
+  const note = cell(table.createTFoot().insertRow(),
+    `${spent}${rows.length} transactions. Generated on ${new Date().toLocaleDateString("en-GB")}.`);
+  note.colSpan = 4;
 });
 
 if (window.supabase && !SUPABASE_URL.includes("YOUR-")) {
