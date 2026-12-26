@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Money</title>
+<meta name="theme-color" content="#0f3d3e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="msg" role="status"></p>
+
+<main id="auth" hidden>
+  <h1>My Money</h1>
+  <p>Know where every shilling goes.</p>
+  <form id="authForm" class="panel">
+    <label>Email <input id="email" type="email" required autocomplete="email"></label>
+    <label>Password <input id="password" type="password" minlength="6" required autocomplete="current-password"></label>
+    <button value="in">Log in</button>
+    <button value="up" class="plain">Create account</button>
+  </form>
+</main>
+
+<main id="app" hidden>
+  <header>
+    <div class="row"><input id="month" type="month" aria-label="Month"><button id="logout" class="plain">Log out</button></div>
+    <span>Balance this month</span>
+    <strong id="balance"></strong>
+    <div class="row"><span>Income <b id="totalIn"></b></span><span>Expenses <b id="totalOut"></b></span></div>
+  </header>
+
+  <form id="entryForm" class="panel">
+    <div class="tabs">
+      <label><input type="radio" name="type" value="expense" checked><span>Expense</span></label>
+      <label><input type="radio" name="type" value="income"><span>Income</span></label>
+    </div>
+    <label>Date <input name="date" type="date" required></label>
+    <label>Amount (TZS) <input name="amount" type="number" min="1" step="any" inputmode="decimal" required></label>
+    <label>Description <input name="description" maxlength="120" required></label>
+    <button>Save</button>
+  </form>
+
+  <section class="panel">
+    <h2>Monthly report</h2>
+    <div id="bars"></div>
+    <ul id="list"></ul>
+    <div class="row"><button id="csv" class="plain">Download Excel (CSV)</button><button id="print" class="plain">Save as PDF</button></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

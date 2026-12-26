@@ -1,0 +1,32 @@
+:root{--bg:#eef3f1;--card:#fff;--ink:#12292a;--brand:#0f3d3e;--in:#147a50;--out:#b23a48;--line:#d5e0dd}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1819;--card:#142526;--ink:#e6f0ee;--in:#4fd098;--out:#ff8a93;--line:#29403f;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px Sora,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px;display:grid;gap:16px}
+#auth{padding-top:12vh}
+h1,h2,p{margin:0}h2{font-size:1.1rem}
+header{background:var(--brand);color:#fff;padding:20px;border-radius:24px 24px 6px 6px;border-bottom:6px double #9fd8c4;display:grid;gap:8px}
+header strong{font-size:2.1rem;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;align-items:center}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:.85rem}
+input,button{font:inherit;border-radius:10px;padding:11px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0}
+button{background:var(--brand);color:#fff;font-weight:600;cursor:pointer}
+button.plain{background:var(--card);color:var(--ink)}
+:focus-visible{outline:3px solid #3fae8a;outline-offset:2px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs input{position:absolute;opacity:0}
+.tabs span{display:block;text-align:center;padding:10px;border:2px solid var(--line);border-radius:10px}
+.tabs input:checked+span{border-color:currentColor;font-weight:700}
+.tabs input:focus-visible+span{outline:3px solid #3fae8a}
+.bar{height:12px;border-radius:6px;min-width:2px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}
+li small{display:block;opacity:.7}
+li button{padding:4px 10px}
+.income{color:var(--in)}.expense{color:var(--out)}
+#msg{position:fixed;bottom:12px;left:12px;right:12px;margin:auto;max-width:480px;background:var(--ink);color:var(--bg);padding:12px;border-radius:10px;z-index:2}
+#msg:empty{display:none}
+@media print{form,button,input,#msg{display:none!important}body{background:#fff;color:#000}header{color:#000;background:#fff}}
