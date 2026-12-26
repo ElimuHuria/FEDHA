@@ -94,15 +94,50 @@ $("entryForm").onsubmit = async e => {
 
 $("logout").onclick = () => db.auth.signOut();
 $("print").onclick = () => print();
+// Report rows: oldest first, expenses shown with a minus sign
+const reportRows = () => [...rows].reverse().map(r =>
+  [r.date, (r.type === "expense" ? -1 : 1) * Number(r.amount), r.description]);
+
 $("csv").onclick = () => {
-  const safe = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const text = [["Date", "Type", "Amount", "Description"], ...rows.map(r => [r.date, r.type, r.amount, r.description])]
-    .map(line => line.map(safe).join(",")).join("\n");
+  const safe = v => typeof v === "number" ? v
+    : `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  const lines = [
+    ["Month", $("month").value],
+    ["Balance", $("balance").textContent],
+    ["Income", $("totalIn").textContent],
+    ["Expenses", $("totalOut").textContent],
+    [],
+    ["Date", "Amount (TZS)", "Description"],
+    ...reportRows()
+  ];
+  const text = lines.map(line => line.map(safe).join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" }));
   a.download = `money-${$("month").value}.csv`;
   a.click();
 };
+
+// PDF: a three-column table that appears only when printing
+const table = document.createElement("table");
+$("list").after(table);
+const style = document.createElement("style");
+style.textContent = `table{display:none}
+@media print{#list,#bars{display:none}table{display:table;width:100%;border-collapse:collapse}
+th,td{border:1px solid #999;padding:6px;text-align:left}td:nth-child(-n+2){white-space:nowrap}}`;
+document.head.append(style);
+
+addEventListener("beforeprint", () => {
+  table.replaceChildren();
+  table.createCaption().textContent = "Month: " + $("month").value;
+  [["Date", "Amount (TZS)", "Description"], ...reportRows()].forEach((line, i) => {
+    const tr = table.insertRow();
+    line.forEach(v => {
+      const cell = document.createElement(i ? "td" : "th");
+      cell.textContent = typeof v === "number" ? v.toLocaleString("en-US") : v;
+      tr.append(cell);
+    });
+  });
+});
 
 if (window.supabase && !SUPABASE_URL.includes("YOUR-")) {
   db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
