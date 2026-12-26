@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <p id="msg" role="status"></p>
@@ -27,8 +27,9 @@
 <main id="app" hidden>
   <header>
     <div class="row"><input id="month" type="month" aria-label="Month"><button id="logout" class="plain">Log out</button></div>
-    <span>Balance this month</span>
+    <span>Money you have</span>
     <strong id="balance"></strong>
+    <span>Brought forward <b id="opening"></b></span>
     <div class="row"><span>Income <b id="totalIn"></b></span><span>Expenses <b id="totalOut"></b></span></div>
   </header>
 
@@ -40,8 +41,20 @@
     <label>Date <input name="date" type="date" required></label>
     <label>Amount (TZS) <input name="amount" type="number" min="1" step="any" inputmode="decimal" required></label>
     <label>Description <input name="description" maxlength="120" required></label>
-    <button>Save</button>
+    <label>Category <select name="category">
+      <option>Food</option><option>Data bundle</option><option>Water</option><option>Transport</option>
+      <option>School</option><option>Family</option><option>Rent</option><option>Salary</option><option>Other</option>
+    </select></label>
+    <button id="save">Save</button>
+    <button id="cancel" type="button" class="plain" hidden>Cancel editing</button>
   </form>
+
+  <section class="panel">
+    <h2>Monthly budget</h2>
+    <p id="budgetText"></p>
+    <button id="setBudget" type="button" class="plain">Set budget</button>
+    <div class="row"><input id="budgetInput" type="number" min="0" inputmode="decimal" placeholder="Budget in TZS" aria-label="Budget in TZS" hidden></div>
+  </section>
 
   <section class="panel">
     <h2>Monthly report</h2>
@@ -53,6 +66,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

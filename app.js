@@ -2,25 +2,50 @@ const $ = id => document.getElementById(id);
 const money = n => "TZS " + Number(n).toLocaleString("en-US");
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const say = text => { $("msg").textContent = text; clearTimeout(say.t); say.t = setTimeout(() => $("msg").textContent = "", 5000); };
-let db, rows = [], userId = null;
+let db, rows = [], userId = null, opening = 0, budget = 0, editing = null;
 
 function show(session) {
   userId = session?.user.id || null;
   $("auth").hidden = !!userId;
   $("app").hidden = !userId;
-  if (userId) load(); else { rows = []; render(); }
+  if (userId) load(); else { rows = []; opening = budget = 0; stopEdit(); render(); }
 }
 
 async function load() {
-  const month = $("month").value;
+  const month = $("month").value, start = month + "-01";
   const [y, m] = month.split("-").map(Number);
   const end = `${month}-${new Date(y, m, 0).getDate()}`;
-  const { data, error } = await db.from("entries").select("*")
-    .gte("date", month + "-01").lte("date", end).order("date", { ascending: false });
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("entries").select("*").lte("date", end)
+      .order("date", { ascending: false }).order("id", { ascending: false }).range(from, from + 999);
+    if (error) return say("Could not load: " + error.message);
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  const { data } = await db.auth.getUser();
   if (month !== $("month").value) return;
-  if (error) say("Could not load: " + error.message);
-  rows = data || [];
+  rows = all.filter(r => r.date >= start);
+  opening = all.filter(r => r.date < start)
+    .reduce((sum, r) => sum + (r.type === "income" ? 1 : -1) * Number(r.amount), 0);
+  budget = Number(data.user?.user_metadata?.budget) || 0;
   render();
+}
+
+function stopEdit() {
+  editing = null;
+  $("entryForm").amount.value = $("entryForm").description.value = "";
+  $("save").textContent = "Save";
+  $("cancel").hidden = true;
+}
+
+function startEdit(r) {
+  const f = $("entryForm");
+  editing = r.id;
+  for (const key of ["type", "date", "amount", "description", "category"]) f.elements[key].value = r[key];
+  $("save").textContent = "Save changes";
+  $("cancel").hidden = false;
+  f.scrollIntoView();
 }
 
 function render() {
@@ -28,13 +53,21 @@ function render() {
   const i = sum("income"), o = sum("expense");
   $("totalIn").textContent = money(i);
   $("totalOut").textContent = money(o);
-  $("balance").textContent = money(i - o);
+  $("balance").textContent = money(opening + i - o);
+  $("opening").textContent = money(opening);
+  $("budgetText").textContent = !budget ? "No budget set."
+    : o > budget ? `Over budget by ${money(o - budget)}.`
+    : `${money(budget - o)} left of ${money(budget)}.` + (o >= budget * 0.8 ? " You are close to your limit." : "");
+  $("budgetText").className = budget && o >= budget * 0.8 ? "expense" : "";
 
-  $("bars").replaceChildren(...[["income", i], ["expense", o]].map(([type, v]) => {
-    const d = document.createElement("div");
-    d.className = "bar " + type;
-    d.style.cssText = `width:${v / Math.max(i, o, 1) * 100}%;background:currentColor;margin:6px 0`;
-    d.title = type;
+  const spent = {};
+  rows.filter(r => r.type === "expense").forEach(r => spent[r.category] = (spent[r.category] || 0) + Number(r.amount));
+  $("bars").replaceChildren(...Object.entries(spent).sort((x, y) => y[1] - x[1]).map(([name, v]) => {
+    const d = document.createElement("div"), line = document.createElement("div");
+    d.textContent = `${name}: ${money(v)} (${Math.round(v / o * 100)}%)`;
+    line.className = "bar expense";
+    line.style.cssText = `width:${v / o * 100}%;background:currentColor;margin:4px 0 10px;print-color-adjust:exact;-webkit-print-color-adjust:exact`;
+    d.append(line);
     return d;
   }));
 
@@ -42,7 +75,7 @@ function render() {
     const li = document.createElement("li");
     const info = document.createElement("div"), date = document.createElement("small");
     info.textContent = r.description;
-    date.textContent = r.date;
+    date.textContent = r.date + ", " + r.category;
     info.append(date);
     const amount = document.createElement("b");
     amount.className = r.type;
@@ -54,9 +87,16 @@ function render() {
     del.onclick = async () => {
       if (!confirm("Delete this entry?")) return;
       const { error } = await db.from("entries").delete().eq("id", r.id);
-      error ? say(error.message) : load();
+      if (error) return say(error.message);
+      if (editing === r.id) stopEdit();
+      load();
     };
-    li.append(info, amount, del);
+    const edit = document.createElement("button");
+    edit.className = "plain";
+    edit.textContent = "✎";
+    edit.ariaLabel = "Edit " + r.description;
+    edit.onclick = () => startEdit(r);
+    li.append(info, amount, edit, del);
     return li;
   }));
   if (!rows.length) $("list").textContent = "No entries this month. Add your first one above.";
@@ -80,24 +120,43 @@ $("authForm").onsubmit = async e => {
 
 $("entryForm").onsubmit = async e => {
   e.preventDefault();
-  const form = e.target, button = form.querySelector("button");
+  const form = e.target, button = $("save");
   const entry = Object.fromEntries(new FormData(form));
   button.disabled = true;
-  const { error } = await db.from("entries").insert(entry);
+  const { error } = editing
+    ? await db.from("entries").update(entry).eq("id", editing)
+    : await db.from("entries").insert(entry);
   button.disabled = false;
   if (error) return say("Not saved: " + error.message);
-  form.amount.value = form.description.value = "";
+  stopEdit();
   $("month").value = entry.date.slice(0, 7);
   say("Saved");
   load();
 };
 
+$("cancel").onclick = stopEdit;
+$("setBudget").onclick = async () => {
+  const input = $("budgetInput");
+  if (input.hidden) {
+    input.hidden = false;
+    input.value = budget || "";
+    $("setBudget").textContent = "Save budget";
+    return input.focus();
+  }
+  const value = Math.max(Number(input.value) || 0, 0);
+  const { error } = await db.auth.updateUser({ data: { budget: value } });
+  if (error) return say(error.message);
+  budget = value;
+  input.hidden = true;
+  $("setBudget").textContent = "Set budget";
+  render();
+};
 $("logout").onclick = () => db.auth.signOut();
 $("print").onclick = () => print();
 // Report: oldest first, grouped by date
 const HEAD = ["Date", "Expense (TZS)", "Description", "Income (TZS)"];
 const reportRows = () => [...rows].reverse().map(r => ({
-  date: r.date, text: r.description,
+  date: r.date, text: `${r.description} (${r.category})`,
   out: r.type === "expense" ? Number(r.amount) : "",
   in: r.type === "income" ? Number(r.amount) : ""
 }));
@@ -111,7 +170,8 @@ $("csv").onclick = () => {
   const data = reportRows();
   const lines = [
     ["Monthly Financial Report", monthName()],
-    ["Balance", $("balance").textContent],
+    ["Brought forward", opening],
+    ["Money you have", $("balance").textContent],
     [],
     HEAD,
     ...data.map((r, i) => [i && data[i - 1].date === r.date ? "" : r.date, r.out, r.text, r.in]),
@@ -128,7 +188,7 @@ const table = document.createElement("table");
 $("list").after(table);
 const style = document.createElement("style");
 style.textContent = `table{display:none}
-@media print{#list,#bars,#app h2{display:none}#app .panel{border:0;padding:0}
+@media print{#list,#app h2{display:none}#app .panel{border:0;padding:0}
 table{display:table;width:100%;border-collapse:collapse;font-size:13px}
 caption{font-size:18px;font-weight:700;padding:8px}
 th,td{border:1px solid #999;padding:6px;text-align:left;vertical-align:middle}
